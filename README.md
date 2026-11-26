@@ -34,7 +34,7 @@ itself has a trait bound on `serde::Serialize`. `InfallibleToJson` is an
 unsafe marker trait that assures the type system that your type can be 
 safely serialized as JSON.
 
-```rust
+```rust,ignore
 pub trait ToJson: InfallibleToJson { ... }
 
 pub unsafe trait InfallibleToJson: serde::Serialize {}
@@ -47,14 +47,18 @@ program to uphold the invariants required by `InfallibleToJson`.
 use serde::Serialize;
 use straight_to_json::InfallibleToJson;
 
+#[derive(Serialize)]
 struct Record<T> {
     name: String,
     values: Vec<Option<T>>,
 }
 
-// SAFETY: The derived serialiser emits one JSON object, and its only field
-// implements the marker. There are no custom serialisers or Serde attributes.
-unsafe impl InfallibleToJson for Record {}
+// Roughly what the macro generates: every field type must implement the marker.
+unsafe impl<T: InfallibleToJson> InfallibleToJson for Record<T>
+where
+    String: InfallibleToJson,
+    Vec<Option<T>>: InfallibleToJson,
+{}
 ```
 
 ## Expectations
