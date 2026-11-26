@@ -1,6 +1,6 @@
 # straight_to_json
 
-Avoid `.unwrap()` when producing JSON.
+Avoid `.unwrap()` when producing JSON with `serde_json`.
 
 Use this for data models built from JSON-compatible types, where repeatedly
 handling an impossible serialisation error obscures the application code. Use
@@ -18,29 +18,49 @@ struct Record<T> {
 }
 
 let record = Record {
-    name: "tūī".into(),
-    values: vec![Some('v'), None],
+    name: "tim".into(),
+    values: vec![Some(1), None, Some(2)],
 };
 
 let json: String = record.to_json();
-assert_eq!(json, r#"{"name":"tūī","values":[42,null]}"#);
+assert_eq!(json, r#"{"name":"tim","values":[1,null,2]}"#);
 ```
 
+## How it works
 
-## What the guarantee means
+The create works by exposing a `ToJson` trait that provides the `to_json()` 
+method. It requires implementers to implement `InfallibleToJson`, which 
+itself has a trait bound on `serde::Serialize`. `InfallibleToJson` is an 
+unsafe marker trait that assures the type system that your type can be 
+safely serialized as JSON.
 
-This crate adds an `InfallibleToJson` trait, a marker for types whose 
-serialisers always produce a JSON value.
+```rust
+pub trait ToJson: InfallibleToJson { ... }
 
-The extension delegates directly to `serde_json::to_string`: one serialisation
-pass, no intermediate `Value`, no output validation, and no extra allocations
-beyond those made by serde_json. It retains a defensive error check. Allocation
-failure and stack exhaustion remain possible.
+pub unsafe trait InfallibleToJson: serde::Serialize {}
+```
 
-The guarantee concerns successful JSON encoding. It does not promise round-trip
-equality, deterministic object ordering, or lossless numbers in other consumers.
-An incorrect manual marker implementation can also violate it; see
-[manual implementations](#manual-implementations).
+When `#[infallible_to_json]` is used, compile-time checks are added to your
+program to uphold the invariants required by `InfallibleToJson`. 
+
+```rust
+use serde::Serialize;
+use straight_to_json::InfallibleToJson;
+
+struct Record<T> {
+    name: String,
+    values: Vec<Option<T>>,
+}
+
+// SAFETY: The derived serialiser emits one JSON object, and its only field
+// implements the marker. There are no custom serialisers or Serde attributes.
+unsafe impl InfallibleToJson for Record {}
+```
+
+## Expectations
+
+This crate produces JSON. It does not promise round-trip equality, deterministic 
+object ordering, or lossless round-trips between serialized and deserialized forms.
 
 ## Output and allocation
 
@@ -61,7 +81,7 @@ An incorrect manual marker implementation can also violate it; see
 - Derived structs, newtypes, tuple structs, and externally tagged, adjacently
   tagged, and untagged enums whose serialised fields implement the marker.
 
-References (`&T` and `&mut T`) propagate the guarantee, including borrowed
+References (`&T` and `&mut T`) work by de-referencing the relevant fields, including borrowed
 strings and slices. See `cargo run --example borrowed` for a borrowed data model.
 
 Additional standard types are supported:
