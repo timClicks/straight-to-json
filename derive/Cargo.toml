@@ -1,0 +1,23 @@
+[package]
+name = "straight_to_json_derive"
+version = "0.1.0"
+edition = "2024"
+rust-version = "1.89"
+readme = "README.md"
+license = "MIT OR Apache-2.0"
+include = ["src/**", "README.md", "LICENSE-*"]
+keywords = ["serde", "json", "serialization", "infallible"]
+categories = ["encoding"]
+description = "Attribute macro support for straight_to_json"
+
+[lints]
+workspace = true
+
+[lib]
+proc-macro = true
+
+[dependencies]
+proc-macro-crate = "3"
+proc-macro2 = "1"
+quote = "1"
+syn = { version = "2", features = ["full"] }

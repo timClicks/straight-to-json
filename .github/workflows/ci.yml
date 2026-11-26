@@ -1,0 +1,55 @@
+name: CI
+on: [push, pull_request]
+permissions:
+  contents: read
+concurrency:
+  group: ci-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  test:
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        rust: ["1.89.0", stable]
+        os: [ubuntu-latest, windows-latest, macos-latest]
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@master
+        with:
+          toolchain: ${{ matrix.rust }}
+      # Check without dev-dependencies, which enable serde/derive for tests.
+      - run: cargo check --lib --no-default-features --locked
+      - run: cargo test --workspace --all-features --locked
+      - run: cargo test --no-default-features --locked
+      - run: cargo test --no-default-features --features rc --locked
+      - run: cargo test --workspace --locked --features serde_json/raw_value,serde_json/arbitrary_precision,serde_json/preserve_order
+      - run: cargo run --manifest-path tests/fixtures/renamed/Cargo.toml
+      - run: cargo run --example borrowed --locked
+  quality:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          components: rustfmt, clippy
+      - run: cargo fmt --all --check
+      - run: cargo clippy --workspace --all-targets --all-features --locked -- -D warnings
+      - run: cargo doc --workspace --no-deps --all-features --locked
+        env:
+          RUSTDOCFLAGS: -D warnings
+      - run: cargo package -p straight_to_json_derive --locked
+  serde-json-features:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        feature: [raw_value, arbitrary_precision, preserve_order]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+      # Each protocol must work independently as well as in the combined test.
+      - run: cargo test --workspace --locked --features serde_json/${{ matrix.feature }}
