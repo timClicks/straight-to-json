@@ -30,8 +30,8 @@ rc = ["serde/rc"]
 derive = ["dep:straight_to_json_derive", "serde/derive"]
 
 [dependencies]
-serde = "1.0.229"
-serde_json = "1.0.154"
+serde = "1.0.230"
+serde_json = "1.0.157"
 straight_to_json_derive = { version = "0.1.0", path = "derive", optional = true }
 
 [dev-dependencies]
